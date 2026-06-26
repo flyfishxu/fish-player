@@ -223,6 +223,9 @@ export const appStyles = css`
 
     .media-card {
       position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
       min-width: 0;
       min-height: 0;
       padding: 0;
@@ -237,6 +240,9 @@ export const appStyles = css`
     }
 
     .media-card md-elevation {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
       border-radius: inherit;
       transition: --md-elevation-level 280ms var(--motion-emphasized);
       pointer-events: none;
@@ -256,9 +262,11 @@ export const appStyles = css`
     }
 
     .poster {
+      position: relative;
+      z-index: 1;
       display: grid;
       width: 100%;
-      aspect-ratio: 2 / 3;
+      aspect-ratio: 3 / 4;
       place-items: center;
       margin: 0;
       overflow: hidden;
@@ -268,12 +276,16 @@ export const appStyles = css`
     }
 
     .poster img {
+      display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center;
     }
 
     .media-card-body {
+      position: relative;
+      z-index: 1;
       padding: 12px 14px 14px;
     }
 
@@ -523,7 +535,7 @@ export const appStyles = css`
     .cast-photo {
       display: grid;
       width: calc(100% + 20px);
-      aspect-ratio: 2 / 3;
+      aspect-ratio: 3 / 4;
       place-items: center;
       margin: -10px -10px 10px;
       overflow: hidden;
@@ -533,10 +545,11 @@ export const appStyles = css`
     }
 
     .cast-photo img {
+      display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: center top;
+      object-position: center;
     }
 
     .cast-name {
