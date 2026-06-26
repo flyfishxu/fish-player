@@ -103,7 +103,7 @@ export class EmbyClient {
     return parseSubtitleCues(await this.fetchFirstText(subtitleUrlCandidates(session, id, mediaSourceId, subtitle), session.accessToken));
   }
 
-  async fetchImageSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack): Promise<ImageSubtitleCue[]> {
+  async fetchImageSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack, minStartMs = 0): Promise<ImageSubtitleCue[]> {
     const item = await this.getJson<EmbyItem>(
       `${session.serverUrl}/Users/${encodeURIComponent(session.userId)}/Items/${encodeURIComponent(id)}?Fields=MediaSources,MediaStreams`,
       session.accessToken,
@@ -115,7 +115,7 @@ export class EmbyClient {
     let lastError: unknown = null;
     for (const url of urls) {
       try {
-        return parsePgsSubtitle(await this.getBytes(url, session.accessToken), video?.Width ?? null, video?.Height ?? null);
+        return parsePgsSubtitle(await this.getBytes(url, session.accessToken), video?.Width ?? null, video?.Height ?? null, minStartMs);
       } catch (error) {
         lastError = error;
       }

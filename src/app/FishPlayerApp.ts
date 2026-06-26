@@ -8,7 +8,7 @@ import { EmbyClient } from '../api/emby';
 import { DemoEmbyClient } from '../data/demo-data';
 import { TvFocusController } from '../navigation/tv-focus';
 import { isDirectionKey, parseIntId, playerRowFromFocusId } from '../navigation/navigation';
-import { selectedMenuIndex } from '../features/player/playback-options';
+import { playerMenuItems, selectedMenuIndex } from '../features/player/playback-options';
 import { createPlayer, type MediaPlayer } from '../features/player/player';
 import { registerRemoteKeys } from '../input/remote';
 import {
@@ -51,6 +51,9 @@ export class FishPlayerApp extends LitElement {
   private progressTimer: number | null = null;
   private controlsTimer: number | null = null;
   private resizeListener: (() => void) | null = null;
+  private subtitleLoadId = 0;
+  private readonly textSubtitleCache = new Map<string, SubtitleCue[]>();
+  private readonly imageSubtitleCache = new Map<string, { minStartMs: number; cues: ImageSubtitleCue[] }>();
 
   @state() private screen: Screen = { name: 'checking' };
   @state() private serverUrl = loadServerUrl() ?? `http://127.0.0.1:${FISHPLAYER_DEFAULT_PORT}`;
@@ -322,7 +325,9 @@ export class FishPlayerApp extends LitElement {
 
     if (this.screen.name === 'player') this.showPlayerControls();
     if (isDirectionKey(key)) {
-      if (this.screen.name === 'player' && this.focusedId === 'player-progress' && !this.playerMenuVisible && (key === 'left' || key === 'right')) {
+      if (this.screen.name === 'player' && this.playerMenuVisible && (key === 'up' || key === 'down')) {
+        this.movePlayerMenuFocus(key);
+      } else if (this.screen.name === 'player' && this.focusedId === 'player-progress' && !this.playerMenuVisible && (key === 'left' || key === 'right')) {
         this.player.seekBy(key === 'left' ? -10000 : 30000);
       } else {
         this.moveFocus(key);
@@ -461,6 +466,15 @@ export class FishPlayerApp extends LitElement {
     this.playerMenuStyle = '';
   }
 
+  private movePlayerMenuFocus(key: 'up' | 'down'): void {
+    if (this.screen.name !== 'player') return;
+    const count = playerMenuItems(this.playerOptionRow, this.screen.detail).length;
+    if (!count) return;
+    const next = Math.max(0, Math.min(count - 1, this.playerMenuItemIndex + (key === 'up' ? -1 : 1)));
+    this.playerMenuItemIndex = next;
+    this.focusedId = `player-menu-${next}`;
+  }
+
   private menuStyleFor(focusId: string): string {
     const target = this.renderRoot.querySelector<HTMLElement>(`[data-tv-focus="${focusId}"]`);
     const rect = target?.getBoundingClientRect();
@@ -475,22 +489,37 @@ export class FishPlayerApp extends LitElement {
   private async loadSelectedSubtitle(detail: MediaDetail): Promise<void> {
     const session = this.sessionFor();
     const track = detail.subtitleTracks[this.subtitleTrackIndex];
+    const loadId = (this.subtitleLoadId += 1);
     this.textCues = [];
     this.imageCues = [];
     if (!session || !track) {
       this.subtitleStatus = this.subtitleTrackIndex < 0 ? 'Subtitles off' : 'Subtitle unavailable';
       return;
     }
+    const cacheKey = `${detail.item.id}:${track.id}`;
     try {
-      this.subtitleStatus = 'Loading subtitles';
+      this.subtitleStatus = track.isText ? 'Loading subtitles' : 'Loading PGS';
       if (track.isText) {
-        this.textCues = await this.api.fetchSubtitleCues(session, detail.item.id, track);
+        const cues = this.textSubtitleCache.get(cacheKey) ?? (await this.api.fetchSubtitleCues(session, detail.item.id, track));
+        if (loadId !== this.subtitleLoadId) return;
+        this.textSubtitleCache.set(cacheKey, cues);
+        this.textCues = cues;
         this.subtitleStatus = `${this.textCues.length} text cues`;
       } else {
-        this.imageCues = await this.api.fetchImageSubtitleCues(session, detail.item.id, track);
+        const minStartMs = Math.max(0, this.nowMs - 30000);
+        const cached = this.imageSubtitleCache.get(cacheKey);
+        const cues =
+          cached && cached.minStartMs <= minStartMs
+            ? cached.cues
+            : await this.api.fetchImageSubtitleCues(session, detail.item.id, track, minStartMs);
+        if (loadId !== this.subtitleLoadId) return;
+        this.imageSubtitleCache.set(cacheKey, { minStartMs, cues });
+        this.imageCues = cues;
         this.subtitleStatus = `${this.imageCues.length} PGS cues`;
+        this.startProgressTimer();
       }
     } catch (error) {
+      if (loadId !== this.subtitleLoadId) return;
       this.subtitleStatus = error instanceof Error ? 'Subtitle load failed' : 'Subtitle error';
     }
   }

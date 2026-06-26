@@ -676,6 +676,8 @@ export const appStyles = css`
 
     .menu-item.tv-focused {
       --md-list-item-container-color: var(--md-sys-color-secondary-container);
+      --md-list-item-label-text-color: var(--md-sys-color-on-surface);
+      box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
     }
 
     .subtitle-text {

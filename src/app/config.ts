@@ -16,7 +16,7 @@ export interface FishPlayerApi {
   fetchMedia(session: EmbyAuthSession, id: string): Promise<MediaDetail>;
   fetchSubtitles(session: EmbyAuthSession, id: string): Promise<SubtitleTrack[]>;
   fetchSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack): Promise<SubtitleCue[]>;
-  fetchImageSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack): Promise<ImageSubtitleCue[]>;
+  fetchImageSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack, minStartMs?: number): Promise<ImageSubtitleCue[]>;
 }
 
 export const DEFAULT_EMBY_USERNAME = 'flyfishxu';

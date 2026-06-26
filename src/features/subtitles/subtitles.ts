@@ -28,11 +28,11 @@ export function parseSubtitleCues(text: string): SubtitleCue[] {
     .filter((cue): cue is SubtitleCue => cue != null);
 }
 
-export function parsePgsSubtitle(bytes: Uint8Array, fallbackWidth: number | null, fallbackHeight: number | null): ImageSubtitleCue[] {
+export async function parsePgsSubtitle(bytes: Uint8Array, fallbackWidth: number | null, fallbackHeight: number | null, minStartMs = 0): Promise<ImageSubtitleCue[]> {
   if (bytes.length < 13 || bytes[0] !== 0x50 || bytes[1] !== 0x47) {
     throw new Error('Response is not PGS/SUP data');
   }
-  return new PgsParser(bytes, fallbackWidth, fallbackHeight).parse();
+  return new PgsParser(bytes, fallbackWidth, fallbackHeight, minStartMs).parse();
 }
 
 function cueTimeMs(text: string): number | null {
@@ -59,14 +59,14 @@ interface PgsCompositionObject {
   y: number;
 }
 
-interface PgsObjectImage {
+interface PgsObjectData {
   width: number;
   height: number;
-  rgba: Uint8ClampedArray;
+  rle: Uint8Array;
 }
 
 interface PgsRenderedObject {
-  imageDataUrl: string;
+  rgba: Uint8ClampedArray;
   x: number;
   y: number;
   width: number;
@@ -81,33 +81,37 @@ interface PgsDisplaySet {
 }
 
 class PgsObjectBuilder {
-  private readonly rle: number[];
+  private readonly rle: Uint8Array;
+  private offset = 0;
 
   constructor(
     readonly width: number,
     readonly height: number,
     private readonly expectedLength: number,
   ) {
-    this.rle = [];
+    this.rle = new Uint8Array(expectedLength);
   }
 
   append(value: number): void {
-    if (this.rle.length < this.expectedLength) this.rle.push(value);
+    if (this.offset < this.expectedLength) {
+      this.rle[this.offset] = value;
+      this.offset += 1;
+    }
   }
 
   isComplete(): boolean {
-    return this.rle.length >= this.expectedLength;
+    return this.offset >= this.expectedLength;
   }
 
-  rleData(): number[] {
-    return this.rle.slice();
+  rleData(): Uint8Array {
+    return this.rle.subarray(0, this.offset);
   }
 }
 
 class PgsParser {
   private readonly palettes = new Map<number, number[][]>();
   private readonly objectBuilders = new Map<number, PgsObjectBuilder>();
-  private readonly objects = new Map<number, PgsObjectImage>();
+  private readonly objects = new Map<number, PgsObjectData>();
   private readonly displaySets: PgsDisplaySet[] = [];
   private currentComposition: PgsComposition | null = null;
 
@@ -115,9 +119,10 @@ class PgsParser {
     private readonly bytes: Uint8Array,
     private readonly fallbackWidth: number | null,
     private readonly fallbackHeight: number | null,
+    private readonly minStartMs: number,
   ) {}
 
-  parse(): ImageSubtitleCue[] {
+  async parse(): Promise<ImageSubtitleCue[]> {
     let offset = 0;
     while (offset + 13 <= this.bytes.length) {
       if (this.byteAt(offset) !== 0x50 || this.byteAt(offset + 1) !== 0x47) {
@@ -193,11 +198,10 @@ class PgsParser {
     if (!builder) return;
     for (let index = payloadStart; index < end; index += 1) builder.append(this.byteAt(index));
     if (last || builder.isComplete()) {
-      const palette = Array.from(this.palettes.values()).pop() ?? Array.from({ length: 256 }, () => [0, 0, 0, 0]);
       this.objects.set(objectId, {
         width: builder.width,
         height: builder.height,
-        rgba: decodeRle(builder.rleData(), builder.width, builder.height, palette),
+        rle: builder.rleData(),
       });
       this.objectBuilders.delete(objectId);
     }
@@ -206,12 +210,18 @@ class PgsParser {
   private finishDisplaySet(ptsMs: number): void {
     const composition = this.currentComposition;
     if (!composition) return;
+    if (composition.startMs + 5000 < this.minStartMs) {
+      this.currentComposition = null;
+      return;
+    }
+    const palette = this.palettes.get(composition.paletteId) ?? Array.from(this.palettes.values()).pop() ?? Array.from({ length: 256 }, () => [0, 0, 0, 0]);
     const rendered = composition.objects
       .map((compositionObject) => {
         const image = this.objects.get(compositionObject.objectId);
         if (!image) return null;
+        const rgba = decodeRle(image.rle, image.width, image.height, palette);
         return {
-          imageDataUrl: cachePgsBitmap(image.width, image.height, image.rgba),
+          rgba,
           x: compositionObject.x,
           y: compositionObject.y,
           width: image.width,
@@ -228,16 +238,28 @@ class PgsParser {
     this.currentComposition = null;
   }
 
-  private buildCues(): ImageSubtitleCue[] {
+  private async buildCues(): Promise<ImageSubtitleCue[]> {
     const cues: ImageSubtitleCue[] = [];
-    this.displaySets.forEach((set, index) => {
-      if (!set.objects.length) return;
+    for (let index = 0; index < this.displaySets.length; index += 1) {
+      const set = this.displaySets[index];
+      if (!set?.objects.length) continue;
       const next = this.displaySets[index + 1];
       const endMs = next && next.startMs > set.startMs ? next.startMs : set.startMs + 5000;
-      set.objects.forEach((object) => {
-        cues.push({ startMs: set.startMs, endMs, planeWidth: set.planeWidth, planeHeight: set.planeHeight, ...object });
-      });
-    });
+      if (endMs < this.minStartMs) continue;
+      for (const object of set.objects) {
+        cues.push({
+          startMs: set.startMs,
+          endMs,
+          planeWidth: set.planeWidth,
+          planeHeight: set.planeHeight,
+          imageDataUrl: await cachePgsBitmap(object.width, object.height, object.rgba),
+          x: object.x,
+          y: object.y,
+          width: object.width,
+          height: object.height,
+        });
+      }
+    }
     return cues;
   }
 
@@ -261,11 +283,22 @@ class PgsParser {
   }
 }
 
-function decodeRle(rle: number[], width: number, height: number, palette: number[][]): Uint8ClampedArray {
+function decodeRle(rle: Uint8Array, width: number, height: number, palette: number[][]): Uint8ClampedArray {
   const rgba = new Uint8ClampedArray(width * height * 4);
   let read = 0;
   let x = 0;
   let y = 0;
+
+  const advanceTransparent = (length: number) => {
+    for (let count = 0; count < Math.max(length, 0); count += 1) {
+      if (x >= width) {
+        x = 0;
+        y += 1;
+      }
+      if (y >= height) return;
+      x += 1;
+    }
+  };
 
   const putPixel = (colorIndex: number) => {
     if (x >= width) {
@@ -283,6 +316,10 @@ function decodeRle(rle: number[], width: number, height: number, palette: number
   };
 
   const putRun = (length: number, colorIndex: number) => {
+    if (colorIndex === 0) {
+      advanceTransparent(length);
+      return;
+    }
     for (let count = 0; count < Math.max(length, 0); count += 1) putPixel(colorIndex);
   };
 
@@ -323,16 +360,19 @@ function yCrCbToRgba(y: number, cr: number, cb: number, alpha: number): number[]
   ];
 }
 
-function cachePgsBitmap(width: number, height: number, rgba: Uint8ClampedArray): string {
+function cachePgsBitmap(width: number, height: number, rgba: Uint8ClampedArray): Promise<string> {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  if (!context) return '';
-  const data = new Uint8ClampedArray(width * height * 4);
-  data.set(rgba);
-  context.putImageData(new ImageData(data, width, height), 0, 0);
-  return canvas.toDataURL('image/png');
+  if (!context) return Promise.resolve('');
+  context.putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0);
+  if (!canvas.toBlob) return Promise.resolve(canvas.toDataURL('image/png'));
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => {
+      resolve(blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png'));
+    }, 'image/png');
+  });
 }
 
 function clamp(value: number): number {

@@ -87,12 +87,15 @@ function renderPlayerButton(props: PlayerPageProps, row: PlayerOptionRow, label:
 }
 
 function renderPlayerMenu(props: PlayerPageProps): TemplateResult {
+  const items = playerMenuItems(props.playerOptionRow, props.detail);
   return html`<md-list class="menu" style=${props.playerMenuStyle}>
-    ${playerMenuItems(props.playerOptionRow, props.detail).map(
+    ${items.map(
       (item, index) => html`<md-list-item
         class=${`menu-item ${props.focusClass(`player-menu-${index}`)}`}
         data-tv-focus=${`player-menu-${index}`}
         data-tv-focus-group="player-menu"
+        data-tv-up=${index > 0 ? `player-menu-${index - 1}` : nothing}
+        data-tv-down=${index < items.length - 1 ? `player-menu-${index + 1}` : nothing}
         tabindex="-1"
         @click=${() => props.applyMenuSelection(index)}
       >
