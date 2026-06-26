@@ -27,6 +27,8 @@ interface AvPlay {
   }): void;
 }
 
+const AVPLAY_BASE_WIDTH = 1920;
+
 export interface MediaPlayer {
   setListener(listener: (status: PlayerStatus) => void): void;
   open(url: string): void;
@@ -123,7 +125,7 @@ class AvPlayPlayer implements MediaPlayer {
         onerror: () => this.listener('error'),
         onevent: () => undefined,
       });
-      avplay.setDisplayRect(0, 0, window.innerWidth, window.innerHeight);
+      setAvPlayFullscreenRect(avplay);
       avplay.setDisplayMethod?.('PLAYER_DISPLAY_MODE_LETTER_BOX');
       avplay.prepareAsync(
         () => {
@@ -173,6 +175,13 @@ class AvPlayPlayer implements MediaPlayer {
       return 0;
     }
   }
+}
+
+function setAvPlayFullscreenRect(avplay: AvPlay): void {
+  const viewportWidth = Math.max(1, document.documentElement.clientWidth || window.innerWidth);
+  const viewportHeight = Math.max(1, document.documentElement.clientHeight || window.innerHeight);
+  const ratio = AVPLAY_BASE_WIDTH / viewportWidth;
+  avplay.setDisplayRect(0, 0, AVPLAY_BASE_WIDTH, Math.round(viewportHeight * ratio));
 }
 
 function runAvPlay(method: 'play' | 'pause' | 'stop'): void {
