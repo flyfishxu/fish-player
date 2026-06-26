@@ -41,6 +41,12 @@ export function saveAuthSession(session: EmbyAuthSession): void {
   localStorage.setItem(authSessionsKey, JSON.stringify(sessions));
 }
 
+export function removeAuthSession(baseUrl: string): void {
+  const sessions = loadAuthSessions();
+  delete sessions[normalizeServerUrl(baseUrl)];
+  localStorage.setItem(authSessionsKey, JSON.stringify(sessions));
+}
+
 function loadAuthSessions(): Record<string, EmbyAuthSession> {
   const encoded = localStorage.getItem(authSessionsKey) ?? localStorage.getItem(legacyAuthSessionsKey);
   if (!encoded) return {};

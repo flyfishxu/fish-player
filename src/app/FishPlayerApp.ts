@@ -15,6 +15,7 @@ import {
   loadAuthSession,
   loadServerUrl,
   loadServerUrls,
+  removeAuthSession,
   saveAuthSession,
   saveServerUrl,
   saveServerUrls,
@@ -116,6 +117,7 @@ export class FishPlayerApp extends LitElement {
   protected updated(): void {
     this.syncFocus();
     this.scrollFocusedIntoView();
+    this.syncCardBadgeMarquees();
     if (this.screen.name === 'player' && this.imageCues.length) {
       this.renderPgsFrame(this.screen.detail, this.player.currentTimeMs());
     }
@@ -191,6 +193,7 @@ export class FishPlayerApp extends LitElement {
       openFolder: (folder) => this.openFolder(folder),
       connectSavedUrl: (url) => this.connectSavedUrl(url),
       addOrSwitchServer: () => this.addOrSwitchServer(),
+      logout: () => this.logout(),
       setDraftServerUrl: (value) => (this.draftServerUrl = value),
       setDraftUsername: (value) => (this.draftUsername = value),
       setDraftPassword: (value) => (this.draftPassword = value),
@@ -227,6 +230,18 @@ export class FishPlayerApp extends LitElement {
 
   private async connectSavedUrl(url: string): Promise<void> {
     await this.connectTo(url, false);
+  }
+
+  private logout(): void {
+    const activeUrl = this.normalizedUrl();
+    removeAuthSession(activeUrl);
+    this.authSession = null;
+    this.library = [];
+    this.cardIndex = 0;
+    this.draftPassword = '';
+    this.statusText = `Signed out of ${activeUrl}`;
+    this.settingsStatus = `${this.statusText}. Sign in again to load the library.`;
+    this.focusedId = 'settings-switch';
   }
 
   private showSetup(): void {
@@ -416,6 +431,18 @@ export class FishPlayerApp extends LitElement {
       return;
     }
     this.focusController.focus(this.renderRoot, this.focusedId);
+  }
+
+  private syncCardBadgeMarquees(): void {
+    this.renderRoot.querySelectorAll<HTMLElement>('.card-badges').forEach((badges) => {
+      const track = badges.querySelector<HTMLElement>('.card-badges-track');
+      if (!track) return;
+      const overflow = Math.max(0, Math.ceil(track.scrollWidth - badges.clientWidth));
+      const hasOverflow = overflow > 1;
+      badges.dataset.overflow = hasOverflow ? 'true' : 'false';
+      badges.style.setProperty('--badge-overflow', `${overflow}px`);
+      badges.style.setProperty('--badge-marquee-duration', `${Math.max(5, Math.min(10, 4 + overflow / 36))}s`);
+    });
   }
 
   private defaultFocusId(): string | null {

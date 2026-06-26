@@ -15,6 +15,7 @@ export interface SettingsPageProps {
   focusClass(id: string): string;
   connectSavedUrl(url: string): void | Promise<void>;
   addOrSwitchServer(): void | Promise<void>;
+  logout(): void;
   setDraftServerUrl(value: string): void;
   setDraftUsername(value: string): void;
   setDraftPassword(value: string): void;
@@ -38,7 +39,7 @@ export function renderSettingsPage(props: SettingsPageProps): TemplateResult {
             )
           : html`<div class="empty">No saved servers.</div>`}
       </section>
-      <section class="surface settings-card">
+      <section class="surface settings-card settings-add-card">
         <h2>Add server</h2>
         <div class="form-stack">
           <md-outlined-text-field
@@ -69,11 +70,19 @@ export function renderSettingsPage(props: SettingsPageProps): TemplateResult {
           <div class="action-row">
             ${renderActionButton({
               focusId: 'settings-switch',
-              variant: 'filled',
+              variant: 'tonal',
               label: 'Sign in / Switch',
               iconName: null,
               className: `tv-action ${props.focusClass('settings-switch')}`,
               onClick: props.addOrSwitchServer,
+            })}
+            ${renderActionButton({
+              focusId: 'settings-logout',
+              variant: 'outlined',
+              label: 'Logout',
+              iconName: null,
+              className: `tv-action ${props.focusClass('settings-logout')}`,
+              onClick: props.logout,
             })}
           </div>
         </div>

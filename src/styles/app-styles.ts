@@ -312,7 +312,40 @@ export const appStyles = css`
     }
 
     .card-badges {
-      max-height: 60px;
+      position: relative;
+      display: block;
+      max-height: none;
+    }
+
+    .card-badges[data-overflow="true"] {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 16px), transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 16px), transparent 100%);
+    }
+
+    .card-badges-track {
+      display: flex;
+      width: max-content;
+      max-width: none;
+      min-width: 100%;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transform: translateX(0);
+      will-change: transform;
+    }
+
+    .media-card.tv-focused .card-badges[data-overflow="true"] .card-badges-track {
+      animation: card-badges-pan var(--badge-marquee-duration, 6s) ease-in-out 420ms infinite alternate;
+    }
+
+    @keyframes card-badges-pan {
+      from {
+        transform: translateX(0);
+      }
+      to {
+        transform: translateX(calc(-1 * var(--badge-overflow, 0px)));
+      }
     }
 
     .folders,
@@ -329,6 +362,10 @@ export const appStyles = css`
 
     .settings-card {
       padding: 18px;
+    }
+
+    .settings-add-card .status {
+      margin-top: 18px;
     }
 
     .folder-row,
@@ -435,7 +472,9 @@ export const appStyles = css`
       height: 100%;
       grid-template-rows: 1fr auto;
       gap: 24px;
-      padding: 48px 72px 42px;
+      --detail-content-inline: 72px;
+      --cast-edge-padding: calc(var(--detail-content-inline) + 36px);
+      padding: 48px var(--detail-content-inline) 42px;
     }
 
     .detail-main {
@@ -489,11 +528,28 @@ export const appStyles = css`
     .cast-row {
       display: flex;
       gap: 18px;
+      box-sizing: border-box;
+      width: 100%;
       overflow-x: auto;
       overflow-y: hidden;
-      padding: 12px 8px 18px;
+      padding: 14px var(--cast-edge-padding) 28px;
+      scroll-padding-inline: var(--cast-edge-padding);
       scroll-behavior: smooth;
       scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent 0,
+        #000 56px,
+        #000 calc(100% - 56px),
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        90deg,
+        transparent 0,
+        #000 56px,
+        #000 calc(100% - 56px),
+        transparent 100%
+      );
     }
 
     .cast-row::-webkit-scrollbar {
@@ -501,11 +557,13 @@ export const appStyles = css`
     }
 
     .cast-section {
+      position: relative;
       min-width: 0;
+      margin-inline: calc(0px - var(--detail-content-inline));
     }
 
     .cast-heading {
-      margin: 0 0 12px;
+      margin: 0 var(--detail-content-inline) 12px;
       color: #fff;
       font-size: 30px;
       line-height: 1.2;

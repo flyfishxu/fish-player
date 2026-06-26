@@ -26,6 +26,7 @@ export interface HomePageProps {
   openFolder(folder: string): void;
   connectSavedUrl(url: string): void | Promise<void>;
   addOrSwitchServer(): void | Promise<void>;
+  logout(): void;
   setDraftServerUrl(value: string): void;
   setDraftUsername(value: string): void;
   setDraftPassword(value: string): void;
@@ -77,6 +78,7 @@ export function renderHomePage(props: HomePageProps): TemplateResult {
               focusClass: props.focusClass,
               connectSavedUrl: props.connectSavedUrl,
               addOrSwitchServer: props.addOrSwitchServer,
+              logout: props.logout,
               setDraftServerUrl: props.setDraftServerUrl,
               setDraftUsername: props.setDraftUsername,
               setDraftPassword: props.setDraftPassword,
