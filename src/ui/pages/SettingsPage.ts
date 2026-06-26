@@ -24,8 +24,8 @@ export interface SettingsPageProps {
 export function renderSettingsPage(props: SettingsPageProps): TemplateResult {
   return html`<div class="settings-layout">
     <div class="settings-column">
-      <section class="surface settings-card">
-        <h2>Servers</h2>
+      <md-filled-card class="settings-card">
+        <h2 class="section-title">Servers</h2>
         ${props.serverEndpoints.length
           ? props.serverEndpoints.map((endpoint, index) =>
               renderEndpointRow({
@@ -37,10 +37,10 @@ export function renderSettingsPage(props: SettingsPageProps): TemplateResult {
                 onConnect: () => props.connectSavedUrl(endpoint.url),
               }),
             )
-          : html`<div class="empty">No saved servers.</div>`}
-      </section>
-      <section class="surface settings-card settings-add-card">
-        <h2>Add server</h2>
+          : html`<md-filled-card class="empty">No saved servers.</md-filled-card>`}
+      </md-filled-card>
+      <md-filled-card class="settings-card settings-add-card">
+        <h2 class="section-title">Add server</h2>
         <div class="form-stack">
           <md-outlined-text-field
             id="settingsServerUrl"
@@ -87,18 +87,18 @@ export function renderSettingsPage(props: SettingsPageProps): TemplateResult {
           </div>
         </div>
         <div class="status">${props.settingsStatus}</div>
-      </section>
+      </md-filled-card>
     </div>
-    <section class="surface settings-card">
-      <h2>About</h2>
-      ${infoLine('Client', 'FishPlayer TV')}
-      ${infoLine('Protocol', 'Emby-compatible')}
-      ${infoLine('Player', hasAvPlay() ? 'Tizen AVPlay' : 'HTML5 video fallback')}
-      ${infoLine('Active URL', props.activeUrl)}
-    </section>
+    <md-filled-card class="settings-card">
+      <h2 class="section-title">About</h2>
+      <div class="info-list">
+        ${infoLine('Client', 'FishPlayer TV')} ${infoLine('Protocol', 'Emby-compatible')}
+        ${infoLine('Player', hasAvPlay() ? 'Tizen AVPlay' : 'HTML5 video fallback')} ${infoLine('Active URL', props.activeUrl)}
+      </div>
+    </md-filled-card>
   </div>`;
 }
 
 function infoLine(label: string, value: string): TemplateResult {
-  return html`<p><strong>${label}</strong><br /><span class="muted">${value}</span></p>`;
+  return html`<div class="info-line"><strong>${label}</strong><span class="muted">${value}</span></div>`;
 }

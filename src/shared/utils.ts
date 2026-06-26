@@ -84,7 +84,7 @@ export function gridColumnsForWidth(width: number): number {
   if (width >= 3000) return 10;
   if (width >= 2200) return 8;
   if (width >= 1700) return 6;
-  if (width >= 1300) return 5;
+  if (width >= 1200) return 5;
   return 4;
 }
 

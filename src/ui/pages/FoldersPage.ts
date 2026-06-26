@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from 'lit';
 import type { MediaItem } from '../../shared/types';
 import { folderLabel } from '../../shared/utils';
-import { renderFolderRow } from '../components';
+import { renderEmptyState, renderFolderRow } from '../components';
 
 export interface FoldersPageProps {
   library: MediaItem[];
@@ -14,8 +14,8 @@ export function renderFoldersPage(props: FoldersPageProps): TemplateResult {
   const groups = new Map<string, MediaItem[]>();
   props.library.forEach((item) => groups.set(folderLabel(item), [...(groups.get(folderLabel(item)) ?? []), item]));
   const folders = Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  if (!folders.length) return html`<div class="empty">No folders found. Add folders and scan them in the server app.</div>`;
-  return html`<md-list class="folders">
+  if (!folders.length) return renderEmptyState('No folders found. Add folders and scan them in the server app.');
+  return html`<div class="folders" role="list">
     ${folders.map(([folder, items], index) =>
       renderFolderRow({
         folder,
@@ -26,5 +26,5 @@ export function renderFoldersPage(props: FoldersPageProps): TemplateResult {
         onOpen: () => props.openFolder(folder),
       }),
     )}
-  </md-list>`;
+  </div>`;
 }

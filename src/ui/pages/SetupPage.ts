@@ -22,8 +22,8 @@ export function renderSetupPage(props: SetupPageProps): TemplateResult {
         <h1>FishPlayer</h1>
         <p>Connect to an Emby server or the local FishPlayer server.</p>
       </div>
-      <div class="surface setup-card">
-        <h2>Server</h2>
+      <md-filled-card class="app-card setup-card">
+        <h2 class="section-title">Server</h2>
         <md-outlined-text-field
           id="setupServerUrl"
           class=${props.focusClass('setup-server')}
@@ -62,7 +62,7 @@ export function renderSetupPage(props: SetupPageProps): TemplateResult {
           onClick: props.connect,
         })}
         <div class="status">${props.statusText}</div>
-      </div>
+      </md-filled-card>
     </div>
   </section>`;
 }

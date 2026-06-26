@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import type { MediaDetail } from '../../shared/types';
 import { folderLabel, oneDecimal } from '../../shared/utils';
 import { icon } from '../components/common/icon';
-import { renderActionButton, renderCastCard } from '../components';
+import { renderActionButton, renderCastCard, renderSuggestionChips } from '../components';
 
 export interface DetailPageProps {
   detail: MediaDetail;
@@ -20,9 +20,9 @@ export function renderDetailPage(props: DetailPageProps): TemplateResult {
     <div class="detail-content">
       <div class="detail-main">
         <div class="detail-poster">${metadata.posterUrl ? html`<img src=${metadata.posterUrl} alt=${title} />` : icon('movie')}</div>
-        <div>
-          <md-chip-set class="badges detail-tags">
-            ${[
+        <div class="detail-copy">
+          ${renderSuggestionChips(
+            [
               metadata.year?.toString(),
               metadata.runtimeMinutes ? `${metadata.runtimeMinutes}m` : null,
               metadata.rating ? `TMDb ${oneDecimal(metadata.rating)}` : null,
@@ -30,10 +30,9 @@ export function renderDetailPage(props: DetailPageProps): TemplateResult {
               detail.item.videoTag,
               detail.item.hdr ? 'HDR' : null,
               detail.item.atmos ? 'Atmos' : null,
-            ]
-              .filter(Boolean)
-              .map((badge) => html`<md-suggestion-chip label=${badge}></md-suggestion-chip>`)}
-          </md-chip-set>
+            ],
+            'detail-tags',
+          )}
           <h1 class="detail-title">${title}</h1>
           ${metadata.tagline ? html`<div class="muted">${metadata.tagline}</div>` : nothing}
           <div class="detail-overview">${metadata.overview || detail.item.fileName}</div>
@@ -55,9 +54,11 @@ export function renderDetailPage(props: DetailPageProps): TemplateResult {
               onClick: props.back,
             })}
           </div>
-          <div class="metadata-line">Genres: ${metadata.genres.join(', ') || 'Unknown'}</div>
-          <div class="metadata-line">Studios: ${metadata.studios.slice(0, 3).join(', ') || 'Unknown'}</div>
-          <div class="metadata-line">${folderLabel(detail.item)} · ${metadata.source.toUpperCase()}</div>
+          <div class="metadata-block">
+            <div class="metadata-line">Genres: ${metadata.genres.join(', ') || 'Unknown'}</div>
+            <div class="metadata-line">Studios: ${metadata.studios.slice(0, 3).join(', ') || 'Unknown'}</div>
+            <div class="metadata-line">${folderLabel(detail.item)} · ${metadata.source.toUpperCase()}</div>
+          </div>
         </div>
       </div>
       <section class="cast-section">

@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from 'lit';
 import type { MediaItem } from '../../shared/types';
-import { renderMediaCard } from '../components';
+import { renderEmptyState, renderMediaCard } from '../components';
 
 export interface LibraryPageProps {
   library: MediaItem[];
@@ -11,7 +11,7 @@ export interface LibraryPageProps {
 }
 
 export function renderLibraryPage(props: LibraryPageProps): TemplateResult {
-  if (!props.library.length) return html`<div class="empty">No media yet. Add folders and scan them in the server app.</div>`;
+  if (!props.library.length) return renderEmptyState('No media yet. Add folders and scan them in the server app.');
   return html`<div class="library-grid" style=${`--grid-columns:${props.gridColumns}`}>
     <div class="grid-inner">
       ${props.library.map((item, index) =>

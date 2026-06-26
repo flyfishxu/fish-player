@@ -90,15 +90,17 @@ export function renderHomePage(props: HomePageProps): TemplateResult {
 function renderRail(props: HomePageProps): TemplateResult {
   return html`<nav class="rail">
     ${navItems.map(
-      (item, index) => html`<button
-        class=${`rail-item ${props.selectedNavIndex === index ? 'selected' : ''} ${props.focusClass(`nav-${index}`)}`}
+      (item, index) => html`<md-navigation-tab
+        class=${`rail-tab ${props.focusClass(`nav-${index}`)}`}
+        ?active=${props.selectedNavIndex === index}
+        label=${item.label}
         data-tv-focus=${`nav-${index}`}
         data-tv-focus-group="rail"
+        aria-label=${item.label}
         @click=${() => props.selectNav(index)}
       >
-        ${icon(item.icon)}
-        <span>${item.label}</span>
-      </button>`,
+        ${icon(item.icon, 'inactive-icon')} ${icon(item.icon, 'active-icon')}
+      </md-navigation-tab>`,
     )}
   </nav>`;
 }
