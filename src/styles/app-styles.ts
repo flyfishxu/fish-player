@@ -214,14 +214,14 @@ export const appStyles = css`
     .library-grid {
       height: calc(100vh - 146px);
       overflow: hidden auto;
-      padding: 16px 14px 48px;
+      padding: 22px 20px 56px;
       scroll-behavior: smooth;
     }
 
     .grid-inner {
       display: grid;
       grid-template-columns: repeat(var(--grid-columns, 4), minmax(0, 1fr));
-      gap: 20px;
+      gap: 24px;
     }
 
     .media-card {
@@ -257,6 +257,9 @@ export const appStyles = css`
 
     .media-card.tv-focused {
       transform: translate3d(0, -3px, 0) scale(1.012);
+      box-shadow:
+        0 0 0 3px var(--md-sys-color-primary),
+        0 12px 28px rgb(0 0 0 / 34%);
     }
 
     .folder-row.tv-focused,
@@ -690,16 +693,21 @@ export const appStyles = css`
 
     .player-progress-row {
       display: grid;
+      padding: 4px 3px;
     }
 
     .progress-touch {
-      height: 18px;
-      padding: 5px 0;
-      border-radius: 8px;
+      height: 28px;
+      padding: 10px 0;
+      border-radius: 999px;
     }
 
     .progress-touch.tv-focused {
-      transform: translate3d(0, -1px, 0) scaleY(1.18);
+      background: rgb(255 255 255 / 8%);
+      transform: translate3d(0, -1px, 0) scaleY(1.04);
+      box-shadow:
+        0 0 0 3px var(--md-sys-color-primary),
+        0 8px 18px rgb(0 0 0 / 30%);
     }
 
     .progress-track {
