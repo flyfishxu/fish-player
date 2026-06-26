@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { playerMenuItems } from '../../features/player/playback-options';
 import type { IconName } from '../components/common/icon';
-import type { ImageSubtitleCue, MediaDetail, PlaybackMode, PlayerOptionRow, PlayerStatus, SubtitleCue } from '../../shared/types';
+import type { MediaDetail, PlaybackMode, PlayerOptionRow, PlayerStatus, SubtitleCue } from '../../shared/types';
 import { formatTime } from '../../shared/utils';
 import { renderActionButton } from '../components';
 
@@ -9,7 +9,6 @@ export interface PlayerPageProps {
   detail: MediaDetail;
   nowMs: number;
   textCues: SubtitleCue[];
-  imageCues: ImageSubtitleCue[];
   playerControlsVisible: boolean;
   playerStatus: PlayerStatus;
   playbackMode: PlaybackMode;
@@ -29,7 +28,6 @@ export interface PlayerPageProps {
 export function renderPlayerPage(props: PlayerPageProps): TemplateResult {
   const { detail } = props;
   const activeCue = props.textCues.find((cue) => props.nowMs >= cue.startMs && props.nowMs < cue.endMs);
-  const activeImageCues = props.imageCues.filter((cue) => props.nowMs >= cue.startMs && props.nowMs < cue.endMs);
   const duration = detail.item.durationMs || 1;
   const pct = Math.max(0, Math.min(100, (props.nowMs / duration) * 100));
   const selectedSubtitle = detail.subtitleTracks[props.subtitleTrackIndex] ?? null;
@@ -43,7 +41,7 @@ export function renderPlayerPage(props: PlayerPageProps): TemplateResult {
         <md-assist-chip label=${props.subtitleStatus}></md-assist-chip>
       </md-chip-set>
     </div>
-    <div class="pgs-layer">${activeImageCues.map((cue) => renderPgsCue(cue, detail))}</div>
+    <div class="pgs-layer"></div>
     <div class="subtitle-text">${activeCue ? html`<span>${activeCue.text}</span>` : nothing}</div>
     <div class=${`player-controls ${props.playerControlsVisible ? '' : 'hidden'}`}>
       <div class="player-progress-row">
@@ -103,19 +101,4 @@ function renderPlayerMenu(props: PlayerPageProps): TemplateResult {
       </md-list-item>`,
     )}
   </md-list>`;
-}
-
-function renderPgsCue(cue: ImageSubtitleCue, detail: MediaDetail): TemplateResult {
-  const viewWidth = window.innerWidth;
-  const viewHeight = window.innerHeight;
-  const planeWidth = cue.planeWidth || detail.videoWidth || 1920;
-  const planeHeight = cue.planeHeight || detail.videoHeight || 1080;
-  const scale = Math.min(viewWidth / planeWidth, viewHeight / planeHeight);
-  const offsetX = (viewWidth - planeWidth * scale) / 2;
-  const offsetY = (viewHeight - planeHeight * scale) / 2;
-  return html`<img
-    src=${cue.imageDataUrl}
-    alt=""
-    style=${`left:${offsetX + cue.x * scale}px;top:${offsetY + cue.y * scale}px;width:${cue.width * scale}px;height:${cue.height * scale}px`}
-  />`;
 }

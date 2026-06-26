@@ -40,6 +40,9 @@ import { renderDetailPage, renderHomePage, renderPlayerPage, renderSetupPage, re
 
 declare const __DEMO_MODE__: boolean;
 
+const PGS_WINDOW_MS = 120000;
+const PGS_PREFETCH_MARGIN_MS = 30000;
+
 @customElement('fish-player-app')
 export class FishPlayerApp extends LitElement {
   static styles = appStyles;
@@ -49,11 +52,15 @@ export class FishPlayerApp extends LitElement {
   private readonly focusController = new TvFocusController();
   private unregisterRemoteKeys: (() => void) | null = null;
   private progressTimer: number | null = null;
+  private pgsFrameTimer: number | null = null;
+  private pgsFrameKey = '';
+  private readonly pgsImageElements = new Map<string, HTMLImageElement>();
   private controlsTimer: number | null = null;
   private resizeListener: (() => void) | null = null;
   private subtitleLoadId = 0;
   private readonly textSubtitleCache = new Map<string, SubtitleCue[]>();
-  private readonly imageSubtitleCache = new Map<string, { minStartMs: number; cues: ImageSubtitleCue[] }>();
+  private readonly imageSubtitleCache = new Map<string, { startMs: number; endMs: number; cues: ImageSubtitleCue[] }>();
+  private pgsWindowLoading = false;
 
   @state() private screen: Screen = { name: 'checking' };
   @state() private serverUrl = loadServerUrl() ?? `http://127.0.0.1:${FISHPLAYER_DEFAULT_PORT}`;
@@ -109,6 +116,9 @@ export class FishPlayerApp extends LitElement {
   protected updated(): void {
     this.syncFocus();
     this.scrollFocusedIntoView();
+    if (this.screen.name === 'player' && this.imageCues.length) {
+      this.renderPgsFrame(this.screen.detail, this.player.currentTimeMs());
+    }
   }
 
   render(): TemplateResult {
@@ -146,7 +156,6 @@ export class FishPlayerApp extends LitElement {
         detail: this.screen.detail,
         nowMs: this.nowMs,
         textCues: this.textCues,
-        imageCues: this.imageCues,
         playerControlsVisible: this.playerControlsVisible,
         playerStatus: this.playerStatus,
         playbackMode: this.playbackMode,
@@ -308,6 +317,9 @@ export class FishPlayerApp extends LitElement {
     this.playerControlsVisible = true;
     this.textCues = [];
     this.imageCues = [];
+    this.clearPgsLayer();
+    this.stopPgsFrameTimer();
+    this.pgsWindowLoading = false;
     this.subtitleStatus = detail.subtitleTracks.length ? 'Subtitles off' : 'No subtitle tracks';
     this.playerStatus = 'loading';
     this.screen = { name: 'player', detail };
@@ -492,6 +504,8 @@ export class FishPlayerApp extends LitElement {
     const loadId = (this.subtitleLoadId += 1);
     this.textCues = [];
     this.imageCues = [];
+    this.clearPgsLayer();
+    this.stopPgsFrameTimer();
     if (!session || !track) {
       this.subtitleStatus = this.subtitleTrackIndex < 0 ? 'Subtitles off' : 'Subtitle unavailable';
       return;
@@ -506,21 +520,48 @@ export class FishPlayerApp extends LitElement {
         this.textCues = cues;
         this.subtitleStatus = `${this.textCues.length} text cues`;
       } else {
-        const minStartMs = Math.max(0, this.nowMs - 30000);
-        const cached = this.imageSubtitleCache.get(cacheKey);
-        const cues =
-          cached && cached.minStartMs <= minStartMs
-            ? cached.cues
-            : await this.api.fetchImageSubtitleCues(session, detail.item.id, track, minStartMs);
         if (loadId !== this.subtitleLoadId) return;
-        this.imageSubtitleCache.set(cacheKey, { minStartMs, cues });
-        this.imageCues = cues;
-        this.subtitleStatus = `${this.imageCues.length} PGS cues`;
+        this.subtitleStatus = 'PGS selected';
         this.startProgressTimer();
+        this.startPgsFrameTimer();
+        void this.ensurePgsWindow(detail, true);
       }
     } catch (error) {
       if (loadId !== this.subtitleLoadId) return;
       this.subtitleStatus = error instanceof Error ? 'Subtitle load failed' : 'Subtitle error';
+    }
+  }
+
+  private async ensurePgsWindow(detail: MediaDetail, force = false): Promise<void> {
+    const session = this.sessionFor();
+    const track = detail.subtitleTracks[this.subtitleTrackIndex];
+    if (!session || !track || track.isText || this.pgsWindowLoading) return;
+    const cacheKey = `${detail.item.id}:${track.id}`;
+    const current = this.nowMs;
+    const cached = this.imageSubtitleCache.get(cacheKey);
+    if (!force && cached && current < cached.endMs - PGS_PREFETCH_MARGIN_MS && current >= cached.startMs - PGS_PREFETCH_MARGIN_MS) return;
+    const startMs = Math.max(0, cached && current >= cached.startMs ? cached.endMs - 5000 : current - 5000);
+    const endMs = Math.min(detail.item.durationMs ?? Number.POSITIVE_INFINITY, startMs + PGS_WINDOW_MS);
+    this.pgsWindowLoading = true;
+    this.subtitleStatus = 'Loading PGS segment';
+    const loadId = this.subtitleLoadId;
+    try {
+      const cues = await this.api.fetchImageSubtitleCues(session, detail.item.id, track, startMs, endMs);
+      if (loadId !== this.subtitleLoadId) return;
+      const nextCues = cached && startMs >= cached.startMs ? mergeImageCues(cached.cues, cues) : cues;
+      const nextStart = cached && startMs >= cached.startMs ? cached.startMs : startMs;
+      const nextEnd = Math.max(endMs, cached?.endMs ?? 0);
+      this.imageSubtitleCache.set(cacheKey, { startMs: nextStart, endMs: nextEnd, cues: nextCues });
+      this.imageCues = nextCues;
+      this.subtitleStatus = `PGS subtitle loaded`;
+      this.preparePgsImages(nextCues);
+      this.startPgsFrameTimer();
+      this.renderPgsFrame(detail, this.player.currentTimeMs());
+    } catch (error) {
+      if (loadId !== this.subtitleLoadId) return;
+      this.subtitleStatus = error instanceof Error ? 'PGS segment failed' : 'Subtitle error';
+    } finally {
+      this.pgsWindowLoading = false;
     }
   }
 
@@ -607,14 +648,90 @@ export class FishPlayerApp extends LitElement {
     this.stopProgressTimer();
     this.progressTimer = window.setInterval(() => {
       this.nowMs = this.player.currentTimeMs();
-    }, this.imageCues.length ? 33 : 250);
+      if (this.screen.name === 'player') void this.ensurePgsWindow(this.screen.detail);
+    }, 250);
   }
 
   private stopProgressTimer(): void {
     if (this.progressTimer != null) window.clearInterval(this.progressTimer);
     this.progressTimer = null;
+    this.stopPgsFrameTimer();
     if (this.controlsTimer != null) window.clearTimeout(this.controlsTimer);
     this.controlsTimer = null;
+  }
+
+  private startPgsFrameTimer(): void {
+    if (this.pgsFrameTimer != null || !this.imageCues.length) return;
+    this.pgsFrameTimer = window.setInterval(() => {
+      if (this.screen.name !== 'player' || !this.imageCues.length) {
+        this.stopPgsFrameTimer();
+        return;
+      }
+      this.renderPgsFrame(this.screen.detail, this.player.currentTimeMs());
+    }, 33);
+  }
+
+  private stopPgsFrameTimer(): void {
+    if (this.pgsFrameTimer != null) window.clearInterval(this.pgsFrameTimer);
+    this.pgsFrameTimer = null;
+    this.pgsFrameKey = '';
+  }
+
+  private renderPgsFrame(detail: MediaDetail, nowMs: number): void {
+    const layer = this.renderRoot.querySelector<HTMLElement>('.pgs-layer');
+    if (!layer) return;
+    const active = this.imageCues.filter((cue) => nowMs >= cue.startMs && nowMs < cue.endMs);
+    const viewWidth = window.innerWidth;
+    const viewHeight = window.innerHeight;
+    const key = `${viewWidth}x${viewHeight}|${active.map((cue) => this.pgsCueKey(cue)).join('|')}`;
+    if (key === this.pgsFrameKey) return;
+    this.pgsFrameKey = key;
+    if (!active.length) {
+      layer.replaceChildren();
+      return;
+    }
+    const nodes = active.map((cue) => {
+      const planeWidth = cue.planeWidth || detail.videoWidth || 1920;
+      const planeHeight = cue.planeHeight || detail.videoHeight || 1080;
+      const scale = Math.min(viewWidth / planeWidth, viewHeight / planeHeight);
+      const offsetX = (viewWidth - planeWidth * scale) / 2;
+      const offsetY = (viewHeight - planeHeight * scale) / 2;
+      const image = this.pgsImageFor(cue);
+      image.style.left = `${offsetX + cue.x * scale}px`;
+      image.style.top = `${offsetY + cue.y * scale}px`;
+      image.style.width = `${cue.width * scale}px`;
+      image.style.height = `${cue.height * scale}px`;
+      return image;
+    });
+    layer.replaceChildren(...nodes);
+  }
+
+  private preparePgsImages(cues: ImageSubtitleCue[]): void {
+    cues.forEach((cue) => {
+      const image = this.pgsImageFor(cue);
+      void image.decode?.().catch(() => undefined);
+    });
+  }
+
+  private pgsImageFor(cue: ImageSubtitleCue): HTMLImageElement {
+    const key = this.pgsCueKey(cue);
+    const cached = this.pgsImageElements.get(key);
+    if (cached) return cached;
+    const image = document.createElement('img');
+    image.src = cue.imageDataUrl;
+    image.alt = '';
+    image.decoding = 'async';
+    this.pgsImageElements.set(key, image);
+    return image;
+  }
+
+  private pgsCueKey(cue: ImageSubtitleCue): string {
+    return `${cue.startMs}:${cue.endMs}:${cue.x}:${cue.y}:${cue.width}:${cue.height}:${cue.imageDataUrl}`;
+  }
+
+  private clearPgsLayer(): void {
+    this.pgsFrameKey = '';
+    this.renderRoot.querySelector<HTMLElement>('.pgs-layer')?.replaceChildren();
   }
 
   private showPlayerControls(): void {
@@ -634,4 +751,12 @@ export class FishPlayerApp extends LitElement {
     const focused = this.focusedId ? this.renderRoot.querySelector<HTMLElement>(`[data-tv-focus="${this.focusedId}"]`) : null;
     focused?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+}
+
+function mergeImageCues(existing: ImageSubtitleCue[], incoming: ImageSubtitleCue[]): ImageSubtitleCue[] {
+  const keyed = new Map<string, ImageSubtitleCue>();
+  [...existing, ...incoming].forEach((cue) => {
+    keyed.set(`${cue.startMs}:${cue.endMs}:${cue.x}:${cue.y}:${cue.width}:${cue.height}`, cue);
+  });
+  return Array.from(keyed.values()).sort((a, b) => a.startMs - b.startMs || a.y - b.y || a.x - b.x);
 }

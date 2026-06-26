@@ -103,7 +103,7 @@ export class EmbyClient {
     return parseSubtitleCues(await this.fetchFirstText(subtitleUrlCandidates(session, id, mediaSourceId, subtitle), session.accessToken));
   }
 
-  async fetchImageSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack, minStartMs = 0): Promise<ImageSubtitleCue[]> {
+  async fetchImageSubtitleCues(session: EmbyAuthSession, id: string, subtitle: SubtitleTrack, minStartMs = 0, maxEndMs = Number.POSITIVE_INFINITY): Promise<ImageSubtitleCue[]> {
     const item = await this.getJson<EmbyItem>(
       `${session.serverUrl}/Users/${encodeURIComponent(session.userId)}/Items/${encodeURIComponent(id)}?Fields=MediaSources,MediaStreams`,
       session.accessToken,
@@ -111,11 +111,15 @@ export class EmbyClient {
     const playableItem = withPlaybackInfo(item, await this.fetchPlaybackInfo(session, id));
     const mediaSourceId = String(primaryMediaSource(playableItem).Id ?? id);
     const video = videoStream(playableItem);
-    const urls = pgsUrlCandidates(session, id, mediaSourceId, subtitle);
+    const urls = pgsUrlCandidates(session, id, mediaSourceId, subtitle, minStartMs);
     let lastError: unknown = null;
     for (const url of urls) {
       try {
-        return parsePgsSubtitle(await this.getBytes(url, session.accessToken), video?.Width ?? null, video?.Height ?? null, minStartMs);
+        const bytes = await this.getBytes(url, session.accessToken);
+        const cues = await parsePgsSubtitle(bytes, video?.Width ?? null, video?.Height ?? null, minStartMs, maxEndMs);
+        if (cues.length || minStartMs <= 0 || !url.includes(`/${Math.floor(minStartMs * 10000)}/Stream`)) return cues;
+        const relativeCues = await parsePgsSubtitle(bytes, video?.Width ?? null, video?.Height ?? null, 0, maxEndMs - minStartMs);
+        return relativeCues.map((cue) => ({ ...cue, startMs: cue.startMs + minStartMs, endMs: cue.endMs + minStartMs }));
       } catch (error) {
         lastError = error;
       }
@@ -318,18 +322,19 @@ function subtitleUrlCandidates(session: EmbyAuthSession, itemId: string, mediaSo
   );
 }
 
-function pgsUrlCandidates(session: EmbyAuthSession, itemId: string, mediaSourceId: string, subtitle: SubtitleTrack): string[] {
+function pgsUrlCandidates(session: EmbyAuthSession, itemId: string, mediaSourceId: string, subtitle: SubtitleTrack, startMs: number): string[] {
   const base = `${session.serverUrl}/Videos/${encodeURIComponent(itemId)}/${encodeURIComponent(mediaSourceId)}/Subtitles/${encodeURIComponent(subtitle.id)}`;
   const delivered = subtitle.deliveryUrl || '';
+  const startTicks = Math.max(0, Math.floor(startMs * 10000));
   return unique(
     [
-      delivered && withSubtitleStartPosition(delivered.replace(/Stream\.[A-Za-z0-9]+/, 'Stream.sup'), 'sup'),
-      delivered && withSubtitleStartPosition(delivered.replace(/Stream\.[A-Za-z0-9]+/, 'Stream.pgs'), 'pgs'),
+      delivered && withSubtitleStartPosition(delivered.replace(/Stream\.[A-Za-z0-9]+/, 'Stream.sup'), 'sup', startTicks),
+      delivered && withSubtitleStartPosition(delivered.replace(/Stream\.[A-Za-z0-9]+/, 'Stream.pgs'), 'pgs', startTicks),
       delivered && delivered.replace(/Stream\.[A-Za-z0-9]+/, 'Stream.sup'),
       delivered && delivered.replace(/Stream\.[A-Za-z0-9]+/, 'Stream.pgs'),
       delivered,
-      `${base}/0/Stream.sup`,
-      `${base}/0/Stream.pgs`,
+      `${base}/${startTicks}/Stream.sup`,
+      `${base}/${startTicks}/Stream.pgs`,
       `${base}/Stream.sup`,
       `${base}/Stream.pgs`,
       `${base}/Stream`,
@@ -339,8 +344,8 @@ function pgsUrlCandidates(session: EmbyAuthSession, itemId: string, mediaSourceI
   );
 }
 
-function withSubtitleStartPosition(url: string, format: string): string {
-  return url.replace(/Subtitles\/([^/]+)\/Stream\.[A-Za-z0-9]+/, `Subtitles/$1/0/Stream.${format}`);
+function withSubtitleStartPosition(url: string, format: string, startTicks = 0): string {
+  return url.replace(/Subtitles\/([^/]+)(?:\/\d+)?\/Stream\.[A-Za-z0-9]+/, `Subtitles/$1/${startTicks}/Stream.${format}`);
 }
 
 function resolveEmbyUrl(url: string, session: EmbyAuthSession): string {

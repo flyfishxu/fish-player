@@ -28,11 +28,17 @@ export function parseSubtitleCues(text: string): SubtitleCue[] {
     .filter((cue): cue is SubtitleCue => cue != null);
 }
 
-export async function parsePgsSubtitle(bytes: Uint8Array, fallbackWidth: number | null, fallbackHeight: number | null, minStartMs = 0): Promise<ImageSubtitleCue[]> {
+export async function parsePgsSubtitle(
+  bytes: Uint8Array,
+  fallbackWidth: number | null,
+  fallbackHeight: number | null,
+  minStartMs = 0,
+  maxEndMs = Number.POSITIVE_INFINITY,
+): Promise<ImageSubtitleCue[]> {
   if (bytes.length < 13 || bytes[0] !== 0x50 || bytes[1] !== 0x47) {
     throw new Error('Response is not PGS/SUP data');
   }
-  return new PgsParser(bytes, fallbackWidth, fallbackHeight, minStartMs).parse();
+  return new PgsParser(bytes, fallbackWidth, fallbackHeight, minStartMs, maxEndMs).parse();
 }
 
 function cueTimeMs(text: string): number | null {
@@ -120,6 +126,7 @@ class PgsParser {
     private readonly fallbackWidth: number | null,
     private readonly fallbackHeight: number | null,
     private readonly minStartMs: number,
+    private readonly maxEndMs: number,
   ) {}
 
   async parse(): Promise<ImageSubtitleCue[]> {
@@ -135,6 +142,7 @@ class PgsParser {
       const dataStart = offset + 13;
       const dataEnd = dataStart + segmentLength;
       if (dataEnd > this.bytes.length) break;
+      if (ptsMs > this.maxEndMs + 5000 && this.displaySets.length > 0) break;
       if (segmentType === 0x16) this.parsePresentationComposition(dataStart, dataEnd, ptsMs);
       if (segmentType === 0x14) this.parsePalette(dataStart, dataEnd);
       if (segmentType === 0x15) this.parseObject(dataStart, dataEnd);
@@ -214,6 +222,10 @@ class PgsParser {
       this.currentComposition = null;
       return;
     }
+    if (composition.startMs > this.maxEndMs) {
+      this.currentComposition = null;
+      return;
+    }
     const palette = this.palettes.get(composition.paletteId) ?? Array.from(this.palettes.values()).pop() ?? Array.from({ length: 256 }, () => [0, 0, 0, 0]);
     const rendered = composition.objects
       .map((compositionObject) => {
@@ -246,6 +258,7 @@ class PgsParser {
       const next = this.displaySets[index + 1];
       const endMs = next && next.startMs > set.startMs ? next.startMs : set.startMs + 5000;
       if (endMs < this.minStartMs) continue;
+      if (set.startMs > this.maxEndMs) continue;
       for (const object of set.objects) {
         cues.push({
           startMs: set.startMs,
