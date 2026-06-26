@@ -9,7 +9,6 @@ export const appStyles = css`
       --md-sys-color-secondary: #bfc6dc;
       --md-sys-color-secondary-container: #3f4759;
       --md-sys-color-on-secondary-container: #dbe1f9;
-      --md-sys-color-tertiary: #dfc0cf;
       --md-sys-color-surface: #121318;
       --md-sys-color-surface-container: #1c1d22;
       --md-sys-color-surface-container-high: #26272d;
@@ -19,7 +18,6 @@ export const appStyles = css`
       --md-sys-color-on-surface-variant: #c7c5d0;
       --md-sys-color-outline: #92909a;
       --md-sys-color-outline-variant: #47464f;
-      --focus-ring: #dbe1ff;
       --motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
       display: block;
       width: 100vw;
@@ -96,12 +94,11 @@ export const appStyles = css`
 
     md-outlined-text-field {
       width: 100%;
-      --md-outlined-text-field-container-shape: 8px;
     }
 
     md-outlined-text-field.tv-focused {
       transform: translate3d(0, -2px, 0) scale(1.01);
-      --md-outlined-text-field-focus-outline-color: var(--focus-ring);
+      --md-outlined-text-field-focus-outline-color: var(--md-sys-color-primary);
       --md-outlined-text-field-focus-outline-width: 3px;
     }
 
@@ -239,17 +236,13 @@ export const appStyles = css`
       --md-elevation-level: 1;
     }
 
-    .media-card md-elevation,
-    .folder-row md-elevation,
-    .endpoint md-elevation {
+    .media-card md-elevation {
       border-radius: inherit;
       transition: --md-elevation-level 280ms var(--motion-emphasized);
       pointer-events: none;
     }
 
-    .media-card.tv-focused,
-    .folder-row.tv-focused,
-    .endpoint.tv-focused {
+    .media-card.tv-focused {
       border-color: color-mix(in srgb, var(--md-sys-color-primary) 40%, var(--md-sys-color-outline-variant));
       background: var(--md-sys-color-surface-container-highest);
       --md-elevation-level: 3;
@@ -260,11 +253,6 @@ export const appStyles = css`
       box-shadow:
         0 0 0 3px var(--md-sys-color-primary),
         0 12px 28px rgb(0 0 0 / 34%);
-    }
-
-    .folder-row.tv-focused,
-    .endpoint.tv-focused {
-      transform: translate3d(8px, 0, 0) scale(1.006);
     }
 
     .poster {
@@ -289,8 +277,7 @@ export const appStyles = css`
       padding: 12px 14px 14px;
     }
 
-    .card-title,
-    .folder-title {
+    .card-title {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -300,7 +287,6 @@ export const appStyles = css`
     }
 
     .card-meta,
-    .folder-file,
     .status {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -308,9 +294,6 @@ export const appStyles = css`
     }
 
     .badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
       margin-top: 10px;
       max-width: 100%;
       overflow: hidden;
@@ -318,24 +301,6 @@ export const appStyles = css`
 
     .card-badges {
       max-height: 60px;
-    }
-
-    .badges md-assist-chip {
-      max-width: 100%;
-      flex: 0 1 auto;
-      min-width: 0;
-      --md-assist-chip-container-height: 28px;
-      --md-assist-chip-label-text-size: 12px;
-    }
-
-    .detail-tags {
-      margin-top: 0;
-    }
-
-    .detail-tags md-suggestion-chip {
-      --md-suggestion-chip-container-height: 32px;
-      --md-suggestion-chip-container-shape: 8px;
-      --md-suggestion-chip-label-text-size: 14px;
     }
 
     .folders,
@@ -354,40 +319,21 @@ export const appStyles = css`
       padding: 18px;
     }
 
-    .folder-row {
-      position: relative;
-      display: grid;
-      grid-template-columns: 64px minmax(0, 1fr) auto;
-      gap: 18px;
-      align-items: center;
-      min-height: 104px;
-      margin: 0 0 18px;
-      padding: 18px 20px;
-      border: 1px solid var(--md-sys-color-outline-variant);
+    .folder-row,
+    .endpoint {
+      margin-block: 8px;
       border-radius: 8px;
-      background: var(--md-sys-color-surface-container-high);
-      color: inherit;
-      text-align: left;
-      font: inherit;
-      overflow: hidden;
-      --md-elevation-level: 1;
+      --md-list-item-container-color: var(--md-sys-color-surface-container-high);
     }
 
     .folder-icon {
       display: grid;
-      width: 56px;
-      height: 56px;
+      width: 40px;
+      height: 40px;
       place-items: center;
       border-radius: 8px;
       color: var(--md-sys-color-on-primary-container);
       background: var(--md-sys-color-primary-container);
-    }
-
-    .folder-files {
-      display: grid;
-      gap: 3px;
-      min-width: 0;
-      margin-top: 4px;
     }
 
     .settings-layout {
@@ -408,35 +354,11 @@ export const appStyles = css`
       margin-top: 14px;
     }
 
-    .endpoint {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
-      min-height: 82px;
-      margin-top: 12px;
-      padding: 16px;
-      border: 1px solid var(--md-sys-color-outline-variant);
-      border-radius: 8px;
-      background: var(--md-sys-color-surface-container-high);
-      color: inherit;
-      text-align: left;
-      font: inherit;
-      overflow: hidden;
-      --md-elevation-level: 1;
-    }
-
-    .endpoint-text {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .endpoint-url {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-weight: 500;
+    .folder-row.tv-focused,
+    .endpoint.tv-focused {
+      --md-list-item-container-color: var(--md-sys-color-surface-container-highest);
+      transform: translate3d(8px, 0, 0) scale(1.006);
+      box-shadow: 0 0 0 2px var(--md-sys-color-primary);
     }
 
     .action-row {
@@ -447,18 +369,6 @@ export const appStyles = css`
     }
 
     .tv-action {
-      --md-filled-button-container-height: 56px;
-      --md-filled-tonal-button-container-height: 56px;
-      --md-outlined-button-container-height: 56px;
-      --md-filled-button-container-shape: 999px;
-      --md-filled-tonal-button-container-shape: 999px;
-      --md-outlined-button-container-shape: 999px;
-      --md-filled-button-label-text-size: 16px;
-      --md-filled-tonal-button-label-text-size: 16px;
-      --md-outlined-button-label-text-size: 16px;
-      --md-filled-button-icon-size: 24px;
-      --md-filled-tonal-button-icon-size: 24px;
-      --md-outlined-button-icon-size: 24px;
       min-width: 132px;
     }
 
@@ -757,35 +667,15 @@ export const appStyles = css`
     .menu {
       position: absolute;
       z-index: 4;
+      --md-list-container-color: var(--md-sys-color-surface-container-high);
       max-height: 420px;
       overflow: hidden auto;
-      padding: 8px;
       border-radius: 8px;
-      background: var(--md-sys-color-surface-container-high);
       box-shadow: 0 20px 54px rgb(0 0 0 / 46%);
     }
 
-    .menu-item {
-      position: relative;
-      display: block;
-      width: 100%;
-      padding: 14px 16px;
-      border: 0;
-      border-radius: 6px;
-      color: inherit;
-      background: transparent;
-      text-align: left;
-      font: inherit;
-      overflow: hidden;
-      transition:
-        transform 320ms var(--motion-emphasized),
-        background-color 180ms ease,
-        box-shadow 320ms var(--motion-emphasized);
-    }
-
     .menu-item.tv-focused {
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-surface);
+      --md-list-item-container-color: var(--md-sys-color-secondary-container);
     }
 
     .subtitle-text {

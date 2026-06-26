@@ -38,10 +38,10 @@ export function renderPlayerPage(props: PlayerPageProps): TemplateResult {
   return html`<section class="player-overlay">
     <div class=${`player-top ${props.playerControlsVisible ? '' : 'hidden'}`}>
       <div class="player-title">${detail.item.title}</div>
-      <div class="badges">
+      <md-chip-set class="badges">
         <md-assist-chip label=${props.playbackMode === 'direct' ? 'Direct' : 'Transcode'}></md-assist-chip>
         <md-assist-chip label=${props.subtitleStatus}></md-assist-chip>
-      </div>
+      </md-chip-set>
     </div>
     <div class="pgs-layer">${activeImageCues.map((cue) => renderPgsCue(cue, detail))}</div>
     <div class="subtitle-text">${activeCue ? html`<span>${activeCue.text}</span>` : nothing}</div>
@@ -87,18 +87,19 @@ function renderPlayerButton(props: PlayerPageProps, row: PlayerOptionRow, label:
 }
 
 function renderPlayerMenu(props: PlayerPageProps): TemplateResult {
-  return html`<div class="menu" style=${props.playerMenuStyle}>
+  return html`<md-list class="menu" style=${props.playerMenuStyle}>
     ${playerMenuItems(props.playerOptionRow, props.detail).map(
-      (item, index) => html`<button
+      (item, index) => html`<md-list-item
         class=${`menu-item ${props.focusClass(`player-menu-${index}`)}`}
         data-tv-focus=${`player-menu-${index}`}
         data-tv-focus-group="player-menu"
+        tabindex="-1"
         @click=${() => props.applyMenuSelection(index)}
       >
-        ${item.label}
-      </button>`,
+        <div slot="headline">${item.label}</div>
+      </md-list-item>`,
     )}
-  </div>`;
+  </md-list>`;
 }
 
 function renderPgsCue(cue: ImageSubtitleCue, detail: MediaDetail): TemplateResult {

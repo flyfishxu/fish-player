@@ -29,11 +29,11 @@ export function renderMediaCard(options: {
     <div class="media-card-body">
       <div class="card-title">${title}</div>
       <div class="card-meta">${subtitle || options.item.fileName}</div>
-      <div class="badges card-badges">
+      <md-chip-set class="badges card-badges">
         ${[options.item.videoTag, options.item.hdr ? 'HDR10+' : null, options.item.atmos ? 'Atmos' : null, options.item.hasSubtitles ? 'Subtitle' : null]
           .filter(Boolean)
           .map((badge) => html`<md-assist-chip label=${badge}></md-assist-chip>`)}
-      </div>
+      </md-chip-set>
     </div>
   </button>`;
 }

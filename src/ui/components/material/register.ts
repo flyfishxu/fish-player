@@ -6,5 +6,6 @@ import '@material/web/chips/chip-set.js';
 import '@material/web/chips/suggestion-chip.js';
 import '@material/web/elevation/elevation.js';
 import '@material/web/list/list.js';
+import '@material/web/list/list-item.js';
 import '@material/web/progress/circular-progress.js';
 import '@material/web/textfield/outlined-text-field.js';

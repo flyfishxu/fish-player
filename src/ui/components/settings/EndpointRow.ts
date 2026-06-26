@@ -1,5 +1,4 @@
-import { html, nothing, type TemplateResult } from 'lit';
-import { icon } from '../common/icon';
+import { html, type TemplateResult } from 'lit';
 import type { ServerEndpoint } from '../../../shared/types';
 
 export function renderEndpointRow(options: {
@@ -10,21 +9,19 @@ export function renderEndpointRow(options: {
   focusClass: string;
   onConnect: () => void | Promise<void>;
 }): TemplateResult {
-  return html`<button
+  const statusLabel = options.endpoint.url === options.activeUrl ? 'Active' : options.endpoint.reachable ? 'Online' : 'Offline';
+  return html`<md-list-item
     class=${`endpoint ${options.focusClass}`}
     data-tv-focus=${`endpoint-${options.index}`}
     data-tv-focus-group="settings"
     data-tv-left=${`nav-${options.selectedNavIndex}`}
+    tabindex="-1"
     @click=${options.onConnect}
   >
-    <md-elevation></md-elevation>
-    <div class="endpoint-text">
-      <div class="endpoint-url">${options.endpoint.url}</div>
-      <div class="card-meta">
-        ${options.endpoint.health ? `${options.endpoint.health.name} · API ${options.endpoint.health.version}` : 'Not checked'}
-      </div>
+    <div slot="headline">${options.endpoint.url}</div>
+    <div slot="supporting-text">
+      ${options.endpoint.health ? `${options.endpoint.health.name} · API ${options.endpoint.health.version}` : 'Not checked'}
     </div>
-    <md-assist-chip label=${options.endpoint.reachable ? 'Online' : 'Offline'}></md-assist-chip>
-    ${options.endpoint.url === options.activeUrl ? icon('check') : nothing}
-  </button>`;
+    <md-assist-chip slot="end" label=${statusLabel}></md-assist-chip>
+  </md-list-item>`;
 }

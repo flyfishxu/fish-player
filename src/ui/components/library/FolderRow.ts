@@ -10,20 +10,17 @@ export function renderFolderRow(options: {
   focusClass: string;
   onOpen: () => void;
 }): TemplateResult {
-  return html`<button
+  return html`<md-list-item
     class=${`folder-row ${options.focusClass}`}
     data-tv-focus=${`folder-${options.index}`}
     data-tv-focus-group="folders"
     data-tv-left=${`nav-${options.selectedNavIndex}`}
+    tabindex="-1"
     @click=${options.onOpen}
   >
-    <md-elevation></md-elevation>
-    <div class="folder-icon">${icon('folder')}</div>
-    <div class="endpoint-text">
-      <div class="folder-title">${options.folder}</div>
-      <div class="card-meta">${options.items.length} files</div>
-      <div class="folder-files">${options.items.slice(0, 2).map((item) => html`<div class="folder-file">${item.fileName}</div>`)}</div>
-    </div>
-    <md-assist-chip label=${`${options.items.length}`}></md-assist-chip>
-  </button>`;
+    <span slot="start" class="folder-icon">${icon('folder')}</span>
+    <div slot="headline">${options.folder}</div>
+    <div slot="supporting-text">${options.items.length} files · ${options.items[0]?.fileName ?? ''}</div>
+    <md-assist-chip slot="end" label=${`${options.items.length}`}></md-assist-chip>
+  </md-list-item>`;
 }
