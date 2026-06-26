@@ -1,0 +1,35 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #101114;
+}
+
+body {
+  color: #e3e2e8;
+  font-family: Roboto, Arial, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+
+html.native-player,
+body.native-player {
+  background: transparent;
+}
+
+#videoFallback {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  width: 100vw;
+  height: 100vh;
+  object-fit: contain;
+  background: #000;
+}
+
+fish-player-app {
+  position: relative;
+  z-index: 1;
+}

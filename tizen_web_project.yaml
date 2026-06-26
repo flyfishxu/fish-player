@@ -1,0 +1,53 @@
+# Project type [web_app, test_runner]
+project_type: web_app
+
+# Default profile, Tizen API version
+profile: tv-samsung
+api_version: "6.5"
+
+# Build type [Debug/ Release/ Test]
+build_type: Debug
+
+# Output name for application
+output_name: FishPlayer
+
+# Output path for build
+output_path: ""
+
+# Enable size optimization of wgt for web workspace
+opt: false
+
+# Signing profile to be used for Tizen package signing
+signing_profile: ""
+
+trust_anchor: []
+
+files:
+  - app/index.html
+  - app/assets/*
+  - icon.png
+
+excludes:
+  - Build/*
+  - Debug/*
+  - Release/*
+  - Test/*
+  - \.buildResult/.*
+  - \.externalToolBuilders/.*
+  - \.package/.*
+  - \.project
+  - \.settings/.*
+  - \.sign/.*
+  - \.tproject
+  - \.wgt
+  - node_modules/*
+  - package-lock.json
+  - package.json
+  - scripts/*
+  - src/*
+  - tsconfig.json
+  - tizen_web_project.yaml
+  - vite.config.ts
+  - webUnitTest/*
+
+deps: []

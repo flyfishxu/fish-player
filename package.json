@@ -1,0 +1,24 @@
+{
+  "name": "fishplayer-tizen-material",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "dev:demo": "vite --host 0.0.0.0 --mode demo",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "package:tizen": "npm run build && node scripts/tizen-package.mjs",
+    "install:tizen": "node scripts/tizen-install.mjs"
+  },
+  "dependencies": {
+    "@material-design-icons/svg": "^0.14.15",
+    "@material/web": "^2.4.1",
+    "lit": "^3.3.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.7"
+  }
+}
